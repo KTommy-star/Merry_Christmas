@@ -106,7 +106,8 @@ for(let i=0;i<=720;i++){
   if(i)lengthTotal+=Math.hypot(x-outline[i-1].x,y-outline[i-1].y)
   outline.push({x,y,d:lengthTotal})
 }
-seal.querySelector('path').setAttribute('d',outline.map(({x,y},i)=>(i?'L':'M')+(100*x).toFixed(2)+' '+(-100*y).toFixed(2)).join('')+'Z')
+const contour=outline.map(({x,y},i)=>(i?'L':'M')+(100*x).toFixed(2)+' '+(-100*y).toFixed(2)).join('')+'Z'
+for(const path of seal.querySelectorAll('path'))path.setAttribute('d',contour)
 for(let i=0,j=0;i<10500;i++){
   while(outline[j].d<lengthTotal*i/10500)j++
   const {x,y}=outline[j],edge=i%3!==0
@@ -135,6 +136,19 @@ for(let i=0;i<940;i++){
   const a=rand()*tau,r=.09+rand()*.78,z=rand(),c=i%2?cream:blue
   for(const end of [0,1])radial(trails,r,a,z,end,c,10,0)
 }
+// Two rippling strips of light behind the tree, sampled at the vertices.
+const curtains=[],comets=[],glints=[]
+for(let layer=0;layer<2;layer++){
+  for(let band=0;band<3;band++){
+    for(let i=0;i<=420;i++){
+      for(let k=0;k<2;k++)point(curtains,i/420,band+k,layer,0,blue,11,0)
+    }
+  }
+}
+for(let i=0;i<4;i++){
+  for(let j=0;j<84;j++)point(comets,i,j/84,0,j===0?.05:.009,cream,12,0)
+}
+for(let i=0;i<80;i++)point(glints,rand(),rand(),rand(),.023+rand()*.049,rand()<.6?cream:blue,13)
 const vs=`
 attribute vec4 position;
 attribute vec3 color;
@@ -154,6 +168,33 @@ void main(){
   kind=info.x;
   float flicker=.5+.5*sin(id*378.+t*(1.4+id*3.));
   tint=color;
+  if(kind==11.){
+    float x=p.x,l=p.z,phase=t*.19+.37*sin(camera.z);
+    float bend=.13*sin(6.*x+phase+2.*l)+.051*cos(12.*x-phase)+.018*sin(21.*x+phase);
+    float y=.61-.16*l+bend+.23*sin(2.7*x+2.1*l+phase*.42);
+    float filaments=.78+.15*sin(58.*x+phase)+.07*sin(183.*x-phase*3.);
+    float offset=p.y<.5?-.16:p.y<1.5?0.:p.y<2.5?.09:.56;
+    float strength=p.y<.5||p.y>2.5?0.:p.y<1.5?.34:.18;
+    vec3 cool=mix(vec3(.05,.88,.85),vec3(.29,.2,1.),l);
+    tint=mix(cool,vec3(1.,.2,.47),camera.w)*filaments*strength*(1.-.48*stage.z);
+    gl_Position=vec4(2.*x-1.,y+offset,0.,1.);
+    return;
+  }
+  if(kind==12.){
+    float u=fract(.112*t+p.x*.25+.09);
+    float h=u*4.7-p.y*.32;
+    float x=fract(.94-p.x*.283)-.55*h;
+    gl_Position=vec4(x*2.-1.,.99-.15*p.x-.51*h,0.,1.);
+    tint*=max(0.,sin(3.14159*clamp(h,0.,1.)))*(1.-p.y);
+    gl_PointSize=max(1.,scene.z*s);
+    return;
+  }
+  if(kind==13.){
+    gl_Position=vec4(2.*p.x-1.,.98-1.29*p.y+.045*sin(t*.36+id*148.),0.,1.);
+    gl_PointSize=s*scene.z;
+    tint*=pow(flicker,7.)*.93;
+    return;
+  }
   if(kind==4.){
     float snow=step(.76,id);
     p.xy=fract(p.xy-vec2(.18*sin(camera.z),camera.y*.28)*(.15+p.z)+snow*vec2(.012*sin(t*.6+id*234.)+.008*t,-t*(.016+.045*p.z)));
@@ -244,9 +285,16 @@ precision mediump float;
 varying vec3 tint;
 varying float kind;
 void main(){
-  if(kind==10.){gl_FragColor=vec4(tint,0.);return;}
+  if(kind==10.||kind==11.){gl_FragColor=vec4(tint,0.);return;}
   if(kind==5.||kind<.5){gl_FragColor=vec4(tint,1.);return;}
   vec2 q=gl_PointCoord*2.-1.;
+  if(kind==13.){
+    vec2 v=abs(q);
+    float glow=pow(max(0.,1.-length(q)),4.);
+    float crossLight=max(0.,1.-abs(v.x*v.y)*46.-length(q));
+    gl_FragColor=vec4(tint*(crossLight+glow),0.);
+    return;
+  }
   float d=dot(q,q);
   if(d>1.)discard;
   if(kind<1.5){
@@ -283,7 +331,7 @@ function renderer(){
   const view=uniform('view'),motion=uniform('motion'),height=uniform('height'),camera=uniform('camera')
   const lens=uniform('lens'),stage=uniform('stage'),scene=uniform('scene')
   let diameter
-  const data=[sky,pine,balls,crown,lights,ground,heart,galaxy,flight,flares,trails]
+  const data=[sky,pine,balls,crown,lights,ground,heart,galaxy,flight,flares,trails,curtains,comets,glints]
   const buffer=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.bufferData(gl.ARRAY_BUFFER,data.reduce((sum,list)=>sum+list.length*4,0),gl.STATIC_DRAW)
@@ -298,6 +346,9 @@ function renderer(){
     gl.bufferSubData(gl.ARRAY_BUFFER,offset*36,new Float32Array(list))
     first+=count
     list.length=0
+    if(list===curtains)return ()=>{
+      for(let i=0;i<6;i++)gl.drawArrays(gl.TRIANGLE_STRIP,offset+i*count/6,count/6)
+    }
     return ()=>gl.drawArrays(list===crown||list===pine?gl.TRIANGLES:list===trails?gl.LINES:gl.POINTS,offset,count)
   })
   gl.blendFunc(gl.ONE,gl.ONE)
@@ -318,7 +369,10 @@ function renderer(){
       gl.uniform4f(motion,t,angle,progress,flash)
       gl.disable(gl.DEPTH_TEST)
       gl.enable(gl.BLEND)
+      batches[11]()
       batches[0]()
+      batches[12]()
+      batches[13]()
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       for(let i=1;i<4;i++)batches[i]()
@@ -387,9 +441,10 @@ const paths=[
   [nova,[.72,.49,8.52,.12,.02,.035],[.43,.492,9.06,.42,.01,0],[.48,.76,9.65,.1,0,0],[.99,1.8,10.2,-.09,0,0],finale],
   [finale,[1.78,1.78,11.04,-.12,.05,.12],[3.5,.64,11.71,.19,.26,.3],[2.65,.1,12.28,.09,.41,.13],[...home.slice(0,2),tau*2,...home.slice(3)]]
 ]
-const titles=['','Three Years','A Wish','Merry Christmas']
-const words=['','三年了，最让我心动的，<br>还是你笑起来的样子。','把树顶最亮的星星送给你，<br>愿你永远开心，万事无忧。','菲子，我爱你。']
+const titles=['','For You','A Wish','Merry Christmas']
+const words=['','三年过去，<br>你的出现依旧让我怦然心动。','今晚，把树顶的星星送给你。<br>愿你有勇气去做心里想做的事。','让我们红尘作伴<br>活的潇潇洒洒～']
 const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
+const garland=document.querySelector('.garland')
 const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
 let step=0,target=0,shown=0,painted=-1,holdUntil=0
 const shot={}
@@ -434,6 +489,8 @@ function cameraPath(){
     story.innerHTML=next?'<em>'+titles[next]+'</em>'+words[next]:''
   }
   const opacity=1-smooth(.01,.21,Math.min(u,1-u))
+  garland.style.opacity=opacity*(next===0?.88:next===3?.76:.28)
+  garland.style.translate='0 '+(-25*(1-opacity))+'%'
   article.style.opacity=next===0?opacity:0
   story.style.opacity=next?opacity:0
   story.style.translate='0 '+((1-opacity)*(u<.5?-14:14))+'px'

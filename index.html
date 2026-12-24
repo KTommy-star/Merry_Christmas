@@ -6,8 +6,8 @@
 <title>菲子，圣诞快乐 ♡</title>
 <link rel="icon" href="data:,">
 <style>
-@font-face{font-family:Vibes;src:url(script.ttf?v=journey);font-display:swap}
-@font-face{font-family:Letter;src:url(letters.ttf?v=journey);font-display:swap}
+@font-face{font-family:Vibes;src:url(script.ttf?v=noel2);font-display:swap}
+@font-face{font-family:Letter;src:url(letters.ttf?v=noel2);font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:#020e25;color:#fffbef}
 main{position:relative;background:radial-gradient(ellipse at 73% 55%,#114068 0%,#071e3e 30%,transparent 60%),linear-gradient(155deg,#020916,#051630 60%,#010712);isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:320px}
@@ -55,6 +55,17 @@ canvas:active{cursor:grabbing}
 #shade{background:linear-gradient(0deg,#030419f7,#030419da 26%,transparent 43%)}
 #hint{font-size:clamp(11px,1.7svh,16px)}
 @media(max-height:480px){#story{top:77%} #hint{bottom:1%}}
+.garland{position:absolute;inset:0;pointer-events:none;color:#ffda93;overflow:hidden}
+.garland svg{position:absolute;top:0;left:0;width:min(31vw,50svh);margin:0}
+.garland svg+svg{left:auto;right:0;transform:scaleX(-1);width:min(27vw,43svh)}
+.garland use{filter:drop-shadow(0 0 5px #ffa65b)}
+@media(prefers-reduced-motion:no-preference){
+  .garland .pendant{transform-origin:50% 0;animation:swing 6s ease-in-out infinite alternate}
+  .garland svg+svg .pendant{animation-delay:-4s}
+  @keyframes swing{from{translate:-2px 0}to{translate:3px 2px}}
+  #seal .trace{animation:trace 5s linear infinite}
+  @keyframes trace{to{stroke-dashoffset:-100}}
+}
 </style>
 <main>
 <div id="cosmos"></div><div id="dawn"></div><div id="ember"></div>
@@ -64,19 +75,36 @@ canvas:active{cursor:grabbing}
     <radialGradient id="rose"><stop stop-color="#ff2855" stop-opacity=".05"/><stop offset=".76" stop-color="#ff586a" stop-opacity=".32"/><stop offset="1" stop-color="#ffab77" stop-opacity=".62"/></radialGradient>
     <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#fff9d7"/><stop offset=".48" stop-color="#ffa181"/><stop offset="1" stop-color="#fff3ac"/></linearGradient>
   </defs>
-  <path fill="url(#rose)" stroke="url(#rim)" stroke-width=".55" stroke-linejoin="round"/>
-</svg></div>
+  <path id="heart-line" fill="url(#rose)" pathLength="100" stroke="url(#rim)" stroke-width=".55" stroke-linejoin="round"/>
+<path class="trace" fill="none" stroke="#fff9ca" stroke-width="1.15" pathLength="100" stroke-linecap="round" stroke-dasharray="3 47"/></svg></div>
 <canvas tabindex="0" role="button" aria-label="轻点或按回车推进镜头，拖动旋转圣诞树"></canvas>
 <div id="aura"></div>
 <div id="shade"></div>
+<div class="garland" aria-hidden="true">
+<svg viewBox="0 0 360 200">
+<defs>
+  <path id="spark" d="M0-17 Q1-2 11 0 Q1 2 0 17 Q-1 2-11 0 Q-1-2 0-17" fill="#fff1bd"/>
+  <g id="branch" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M0 0V-22 M-5-15L0-10 5-15 M-4-20L0-16 4-20"/></g>
+  <g id="crystal"><use href="#branch"/><use href="#branch" transform="rotate(60)"/><use href="#branch" transform="rotate(120)"/><use href="#branch" transform="rotate(180)"/><use href="#branch" transform="rotate(240)"/><use href="#branch" transform="rotate(300)"/></g>
+  <g id="festoon">
+    <g fill="none" stroke="currentColor"><path opacity=".7" d="M-20 31Q134 113 317-15"/><path stroke-dasharray=".1 10" stroke-width="2.6" stroke-linecap="round" d="M-20 41Q134 126 320-14"/><path opacity=".42" d="M-5 100Q87 96 190-10"/></g>
+    <g class="pendant">
+      <path d="M43 58v93M110 59v44M177 48v82M239 30v35" stroke="currentColor" opacity=".75"/>
+      <use href="#crystal" x="43" y="151"/><use href="#spark" x="110" y="103"/><use href="#spark" x="177" y="130"/><use href="#crystal" transform="translate(239 65) scale(.52)"/>
+      <g fill="currentColor"><circle cx="43" cy="113" r="2.6"/><circle cx="110" cy="83" r="2"/><circle cx="177" cy="102" r="3"/></g>
+    </g>
+  </g>
+</defs><use href="#festoon"/>
+</svg><svg viewBox="0 0 360 200"><use href="#festoon"/></svg>
+</div>
 <article>
 <header lang="en">Merry Christmas</header>
 <h1>菲子，圣诞快乐</h1>
-<p>在一起三年了，我还是好喜欢你。<br>愿你永远开心，万事无忧。<br>大胆去做喜欢的事，我永远支持你。</p>
+<p>愿你岁岁平安，永远开心，万事无忧。<br>愿你喜欢的事，都有时间慢慢做，<br>想去的地方，都能如愿抵达。</p>
 <svg viewBox="0 0 180 20" aria-hidden="true"><defs><linearGradient id="gold"><stop stop-color="currentColor" stop-opacity="0"/><stop offset=".5" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path stroke="url(#gold)" d="M0 10H72M108 10H180"/><path fill="currentColor" d="M90 18C88 15 77 9 83 4Q86 1 90 6Q94 1 97 4C103 9 92 15 90 18"/></svg>
 </article>
 <div id="story" aria-live="polite"></div>
 <div id="hint">轻点任意处，靠近圣诞树</div>
 </main>
-<script src="light.js?v=solstice1"></script>
+<script src="light.js?v=noel2"></script>
 </html>
