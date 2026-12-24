@@ -1,6 +1,8 @@
 'use strict'
-const canvas=document.querySelector('canvas')
+let canvas=document.querySelector('canvas')
 const gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'})
+const soundButton=document.getElementById("sound"),motionButton=document.getElementById("motion")
+let allowMotion=false,muted=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const portrait=matchMedia('(max-aspect-ratio:6/5)')
 const {sin,cos,PI}=Math, tau=PI*2
@@ -387,47 +389,168 @@ function renderer(){
     }
   }
 }
-// Software projection for devices with WebGL disabled.
+// Project the same scene on Canvas 2D when WebGL is unavailable.
 function software(){
   const c=canvas.getContext('2d')
   let dims
-  const dots=[]
-  for(const list of [pine,balls,lights,ground,crown]){
-    for(let i=0;i<list.length;i+=list===pine?297:9){
-      const [x,y,z,r,...rgb]=list.slice(i,i+7)
-      dots.push([x,y,z,list===pine?.013:list===crown?.028:r,'rgb('+rgb.map(v=>Math.round(v*255)).join(',')+')',list===lights])
-    }
+  function halo(color){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=48
+    const g=tile.getContext('2d'),light=g.createRadialGradient(24,24,0,24,24,24)
+    for(const [at,tone] of [[0,'#fff'],[.09,'#fffada'],[.2,color+'a0'],[.48,color+'2a'],[1,color+'00']])light.addColorStop(at,tone)
+    g.fillStyle=light
+    g.fillRect(0,0,48,48)
+    return tile
   }
+  const gold=halo('#ffae32'),ice=halo('#55ccff'),pink=halo('#ff74a4')
+  function glow(tile,x,y,r){
+    c.drawImage(tile,x-r,y-r,2*r,2*r)
+  }
+  const needles=[]
+  const ripples=['#14e3c6','#734bff'].map(tone=>{
+    const strip=document.createElement('canvas')
+    strip.width=1;strip.height=256
+    const pen=strip.getContext('2d'),g=pen.createLinearGradient(0,0,0,256)
+    g.addColorStop(0,tone+'00');g.addColorStop(.62,tone+'44');g.addColorStop(1,tone+'00')
+    pen.fillStyle=g;pen.fillRect(0,0,1,256)
+    return strip
+  })
+  const palette=['#03252a','#073d37','#104945','#166357','#1a7161','#376e70','#50959c','#82b4c6']
   return {
     resize(d,scale){dims=d;c.scale(scale,scale)},
     draw(t,progress,flash){
-      const {w,h,size}=dims
+      const {w,h,size}=dims, D=Math.min(.75*w,.55*h)
       const x=dims.x*(1-shot.center)+w*.5*shot.center
       const y=dims.y*(1-shot.center)+h*.36*shot.center
       c.clearRect(0,0,w,h)
-      const a=angle+shot.orbit+2*(1-progress),s=sin(a),b=cos(a)
-      for(const [u,v,z,r,color,shine] of dots){
-        const depth=b*z-s*u,k=size*1.9/Math.max(.12,shot.distance-depth)
-        if(shine&&depth<0)continue
-        c.globalAlpha=shine?.65+.35*sin(t*3+v*321):1
-        c.fillStyle=color
-        const radius=Math.max(.75,k*r*(shine?.16:.55))
-        c.beginPath()
-        c.arc(x+k*(u*b+z*s)*(2-progress+flash*.2),y-k*(v-depth*.113-shot.focus),radius,0,tau)
-        c.fill()
-      }
-      if(shot.heart>0){
-        const k=Math.min(.75*w,.55*h)
-        c.fillStyle='#ffab81'
-        c.globalAlpha=shot.heart*.7
-        for(let i=0;i<heart.length;i+=18){
-          c.fillRect(x+k*heart[i]*shot.heart,y-k*heart[i+1]*shot.heart,2,2)
+      c.save()
+      c.globalCompositeOperation='lighter'
+      for(let n=0;n<2;n++){
+        c.globalAlpha=1-shot.heart*.82
+        for(let j=0;j<w;j+=5){
+          const phase=j/w*7+n*3+t*.19
+          c.drawImage(ripples[n],j,h*(.09*sin(phase)+.04*cos(phase*2)-.14),5,h*.49)
         }
       }
+      for(let i=0;i<sky.length;i+=18){
+        const snow=sky[i+8]>.76
+        c.globalAlpha=.44+.35*sin(t*2+i)
+        glow(ice,sky[i]*w,((sky[i+1]+(snow?t*.041:0))%1)*h,1.5+sky[i+3]*size)
+      }
+      const meteor=(t*.32)%1
+      for(let i=0;i<50;i++){
+        c.globalAlpha=(1-i/50)*sin(meteor*PI)
+        glow(gold,w*(.92-meteor*.69+i*.002),h*(.02+meteor*.29-i*.001),i?1.6:9)
+      }
+      c.translate(x,y)
+      if(shot.disk){
+        c.save()
+        c.rotate(.14-.72*shot.purple-shot.roll)
+        const spin=t*.055+shot.orbit*.54
+        for(let i=0;i<galaxy.length;i+=36){
+          const u=galaxy[i],v=galaxy[i+2]
+          c.globalAlpha=shot.disk*(.48+.29*sin(t*2+i))
+          glow(shot.purple>.5?pink:ice,D*(u*cos(spin)-v*sin(spin)),D*((u*sin(spin)+v*cos(spin))*(.36+.36*shot.purple)+galaxy[i+1]),1.5+D*galaxy[i+3]*.74)
+        }
+        c.restore()
+      }
+      c.save()
+      c.rotate(-shot.roll)
+      const a=angle+shot.orbit+2*(1-progress),s=sin(a),b=cos(a),cp=cos(shot.pitch),sp=sin(shot.pitch)
+      let X,Y,K,Z
+      function project(list,i){
+        const u=list[i],v=list[i+1]-shot.focus,z=list[i+2],depth=b*z-s*u
+        Z=depth*cp+v*sp
+        K=size*1.9/Math.max(.1,shot.distance-Z)
+        X=K*((b*u+s*z)*(1+flash*.2)+shot.pan)
+        Y=K*(depth*sp-v*cp)
+      }
+      if(shot.focus<1.15){
+        c.globalAlpha=.62
+        for(let i=0;i<ground.length;i+=27){
+          project(ground,i)
+          glow(ground[i+6]>.7?ice:gold,X,Y,Math.max(1,K*ground[i+3]*.45))
+        }
+        const top=progress*1.1-.5
+        c.globalCompositeOperation='source-over'
+        c.globalAlpha=1
+        for(let j=0;j<8;j++)needles[j]=new Path2D()
+        for(let i=0;i<pine.length;i+=108){
+          if(pine[i+1]>top)continue
+          project(pine,i)
+          const path=needles[Math.min(7,Math.floor(pine[i+15]*10))]
+          path.moveTo(X-K*.004,Y)
+          path.lineTo(X+K*.004,Y-K*.012)
+          project(pine,i+18)
+          path.lineTo(X,Y)
+        }
+        needles.forEach((path,i)=>{c.fillStyle=palette[i];c.fill(path)})
+        for(let i=0;i<balls.length;i+=9){
+          project(balls,i)
+          if(Z<0||balls[i+1]>top)continue
+          const r=K*balls[i+3]*.5
+          const g=c.createRadialGradient(X-r*.35,Y-r*.42,0,X,Y,r)
+          g.addColorStop(0,'white');g.addColorStop(.35,balls[i+5]<.4?'#ff3430':'#ffcc66');g.addColorStop(1,'#65211c')
+          c.fillStyle=g;c.beginPath();c.arc(X,Y,r,0,tau);c.fill()
+        }
+        c.globalCompositeOperation='lighter'
+        for(let i=0;i<lights.length;i+=18){
+          project(lights,i)
+          if(Z<-.015||lights[i+1]>top)continue
+          c.globalAlpha=.5+.28*sin(t*2+i)
+          glow(gold,X,Y,Math.min(90,Math.max(1.6,K*lights[i+3]*.41)))
+        }
+        if(progress>.87){
+          project([0,.488,0],0)
+          c.globalAlpha=1
+          glow(gold,X,Y,.154*K)
+          for(let j=0;j<10;j++){
+            c.beginPath();c.moveTo(X,Y)
+            for(let k=j;k<=j+1;k++){
+              const r=K*(k%2?.026:.06)
+              c.lineTo(X+sin(k*PI/5)*r,Y-cos(k*PI/5)*r)
+            }
+            c.fillStyle=j%2?'#ffe894':'#fc9d2a';c.fill()
+          }
+        }
+      }
+      c.restore()
+      if(shot.speed){
+        c.lineWidth=1;c.strokeStyle='#ffe9ce'
+        for(let i=0;i<trails.length;i+=36){
+          const z=(trails[i+1]-step*3+12)%1,k=D/(.08+z)
+          c.globalAlpha=.42*shot.speed*(1-z)
+          const u=k*trails[i],v=k*trails[i+2]
+          c.beginPath();c.moveTo(u,v);c.lineTo(u*.8,v*.8);c.stroke()
+        }
+      }
+      if(shot.heart){
+        const r=D*shot.heart
+        for(let i=0;i<heart.length;i+=36){
+          c.globalAlpha=shot.heart*(.5+.33*sin(i+3*t))
+          glow(pink,r*heart[i],-r*heart[i+1],r*heart[i+3]*.64)
+        }
+        for(let i=0;i<flares.length;i+=18){
+          const age=(t*.27+flares[i+8]*3)%1,z=flares[i+2]
+          const k=.32*(1-(1-age)**3)
+          c.globalAlpha=shot.heart*(1-age)*sin(age*PI)
+          glow(gold,D*(.82*cos(z)+k*flares[i]),D*(.53*sin(z)+k*flares[i+1]+.16*age*age),3)
+        }
+      }
+      c.restore()
     }
   }
 }
-const engine=gl?renderer():software()
+let engine
+try{
+  engine=gl?renderer():software()
+}catch(error){
+  if(!gl)throw error
+  const replacement=canvas.cloneNode()
+  canvas.replaceWith(replacement)
+  canvas=replacement
+  engine=software()
+}
 const article=document.querySelector('article'),story=document.querySelector('#story')
 const shade=document.querySelector('#shade'),hint=document.querySelector('#hint')
 // Cubic camera rails. Each row controls distance, altitude, yaw, bank, pitch and lateral offset.
@@ -441,8 +564,8 @@ const paths=[
   [nova,[.72,.49,8.52,.12,.02,.035],[.43,.492,9.06,.42,.01,0],[.48,.76,9.65,.1,0,0],[.99,1.8,10.2,-.09,0,0],finale],
   [finale,[1.78,1.78,11.04,-.12,.05,.12],[3.5,.64,11.71,.19,.26,.3],[2.65,.1,12.28,.09,.41,.13],[...home.slice(0,2),tau*2,...home.slice(3)]]
 ]
-const titles=['','For You','A Wish','Merry Christmas']
-const words=['','三年过去，<br>你的出现依旧让我怦然心动。','今晚，把树顶的星星送给你。<br>愿你有勇气去做心里想做的事。','让我们红尘作伴<br>活的潇潇洒洒～']
+const titles=['','Joy & Laughter','A Wish','Merry Christmas']
+const words=['','愿你一觉醒来有好消息，<br>睡前还有件小事，想起来就笑。','愿你许下的心愿慢慢成真，<br>也愿你有勇气，去试试新的可能。','愿你这一年，所遇皆暖，<br>每一天都被好好爱着。']
 const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
 const garland=document.querySelector('.garland')
 const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
@@ -452,13 +575,34 @@ const shot={}
 const cues=['tree','rise','heart','home'].map(name=>
   fetch('sounds/'+name+'.m4a').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
 let context,clips,playing,request=0
+const musicData=fetch('sounds/noel.m4a').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+let scoreStarted=false,master
+function calmMode(){return reduced.matches&&!allowMotion}
 function unlockSound(){
+  if(muted)return
   if(!window.AudioContext)return
   if(!context){
     try{context=new AudioContext()}catch{return}
+    master=context.createGain()
+    master.connect(context.destination)
     clips=cues.map(data=>data.then(bytes=>bytes&&context.decodeAudioData(bytes)).catch(()=>null))
   }
   if(context.state!=='running')context.resume().catch(()=>{})
+  if(!scoreStarted){
+    scoreStarted=true
+    musicData.then(bytes=>bytes&&context.decodeAudioData(bytes)).then(buffer=>{
+      if(!buffer)return
+      const source=context.createBufferSource(),gain=context.createGain()
+      source.buffer=buffer
+      const start=context.currentTime
+      gain.gain.setValueAtTime(0,start)
+      gain.gain.linearRampToValueAtTime(.19,start+1.8)
+      gain.gain.setValueAtTime(.19,start+buffer.duration-4)
+      gain.gain.linearRampToValueAtTime(0,start+buffer.duration)
+      source.connect(gain).connect(master)
+      source.start()
+    }).catch(()=>{})
+  }
 }
 function hush(){
   request++
@@ -470,7 +614,7 @@ function hush(){
   playing=null
 }
 async function playCue(index){
-  if(!clips)return
+  if(!clips||muted)return
   hush()
   const ticket=request
   const buffer=await clips[index]
@@ -478,7 +622,7 @@ async function playCue(index){
   const source=context.createBufferSource(),gain=context.createGain()
   source.buffer=buffer
   gain.gain.setValueAtTime([.93,.4,.98,.76][index],context.currentTime)
-  source.connect(gain).connect(context.destination)
+  source.connect(gain).connect(master)
   source.onended=()=>{if(playing?.source===source)playing=null}
   playing={source,gain}
   source.start()
@@ -487,11 +631,11 @@ function advance(){
   // A burst of taps can take us to the heart, but cannot skip its reveal.
   if(target%4===3&&(step<target||elapsed<holdUntil))return
   unlockSound()
-  if(step===target||reduced.matches)playCue(target%4)
+  if(step===target||calmMode())playCue(target%4)
   target++
   painted=-1
   pulse=elapsed
-  if(reduced.matches){holdUntil=0;step=target;paint()}
+  if(calmMode()){holdUntil=0;step=target;paint()}
 }
 function smooth(lo,hi,v){
   const x=Math.min(1,Math.max(0,(v-lo)/(hi-lo)))
@@ -537,13 +681,13 @@ function cameraPath(){
 }
 function paint(){
   if(painted!==step){cameraPath();painted=step}
-  const calm=reduced.matches
+  const calm=calmMode()
   const flash=calm?0:Math.max(0,1-(elapsed-pulse)/1.15)
   engine.draw(calm?0:elapsed,calm?1:Math.min(1,elapsed/2.65),sin(flash*PI)*flash)
 }
 function resize(){
   const dims=layout()
-  const scale=Math.min(devicePixelRatio,2,Math.sqrt(2300000/(dims.w*dims.h)))
+  const scale=Math.min(devicePixelRatio,gl?2:1.25,Math.sqrt(2300000/(dims.w*dims.h)))
   canvas.width=dims.w*scale
   canvas.height=dims.h*scale
   engine.resize(dims,scale)
@@ -571,10 +715,24 @@ function tick(now){
   }
   paint()
 }
+soundButton.onclick=()=>{
+  muted=!muted
+  soundButton.setAttribute('aria-pressed',String(!muted))
+  if(!muted)unlockSound()
+  if(master)master.gain.setTargetAtTime(muted?0:1,context.currentTime,.025)
+}
+motionButton.onclick=()=>{
+  allowMotion=true
+  sync()
+}
 function sync(){
-  if(document.hidden)hush()
+  motionButton.hidden=!calmMode()
+  if(document.hidden){
+    hush()
+    if(context)context.suspend().catch(()=>{})
+  }else if(context&&!muted)context.resume().catch(()=>{})
   cancelAnimationFrame(frame)
-  if(reduced.matches){holdUntil=0;step=target;paint()}
+  if(calmMode()){holdUntil=0;step=target;paint()}
   else if(!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
 }
 canvas.onpointerdown=e=>{
@@ -592,7 +750,7 @@ canvas.onpointermove=e=>{
   velocity=Math.max(-6,Math.min(6,dx*1000/Math.max(8,e.timeStamp-drag.t)))
   drag.x=e.clientX
   drag.t=e.timeStamp
-  if(reduced.matches)paint()
+  if(calmMode())paint()
 }
 canvas.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return
@@ -601,6 +759,7 @@ canvas.onpointerup=e=>{
 }
 canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
 document.onkeydown=e=>{
+  if(e.target instanceof HTMLButtonElement)return
   if(!e.repeat&&(e.key==='Enter'||e.key===' ')){
     e.preventDefault()
     advance()

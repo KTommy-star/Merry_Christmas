@@ -6,8 +6,8 @@
 <title>菲子，圣诞快乐 ♡</title>
 <link rel="icon" href="data:,">
 <style>
-@font-face{font-family:Vibes;src:url(script.ttf?v=noel2);font-display:swap}
-@font-face{font-family:Letter;src:url(letters.ttf?v=noel2);font-display:swap}
+@font-face{font-family:Vibes;src:url(script.ttf?v=wishes3);font-display:swap}
+@font-face{font-family:Letter;src:url(letters.ttf?v=wishes3);font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:#020e25;color:#fffbef}
 main{position:relative;background:radial-gradient(ellipse at 73% 55%,#114068 0%,#071e3e 30%,transparent 60%),linear-gradient(155deg,#020916,#051630 60%,#010712);isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:320px}
@@ -66,6 +66,12 @@ canvas:active{cursor:grabbing}
   #seal .trace{animation:trace 5s linear infinite}
   @keyframes trace{to{stroke-dashoffset:-100}}
 }
+button{position:absolute;bottom:max(1.6%,env(safe-area-inset-bottom));height:38px;border:0;color:#ffdda2;background:transparent;cursor:pointer;padding:0 10px;font:14px Letter,serif}
+#sound{right:1%;width:44px}
+#sound svg{width:21px;margin:0;vertical-align:middle}
+#sound[aria-pressed="false"] .waves,#sound[aria-pressed="true"] .silent{display:none}
+#motion{left:1%}
+@media(max-aspect-ratio:6/5){#motion{top:10%;bottom:auto}}
 </style>
 <main>
 <div id="cosmos"></div><div id="dawn"></div><div id="ember"></div>
@@ -105,6 +111,13 @@ canvas:active{cursor:grabbing}
 </article>
 <div id="story" aria-live="polite"></div>
 <div id="hint">轻点任意处，靠近圣诞树</div>
+<button type="button" id="motion" hidden>开启动画</button>
+<button type="button" id="sound" aria-label="声音" aria-pressed="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true">
+<path d="M3 9h4l5-4v14l-5-4H3z"/>
+<path class="waves" d="M16 9q3 3 0 6M19 6q5 6 0 12"/>
+<path class="silent" d="M16 10l5 5m0-5-5 5"/>
+</svg></button>
 </main>
-<script src="light.js?v=bells1"></script>
+<script src="light.js?v=wishes3"></script>
 </html>
