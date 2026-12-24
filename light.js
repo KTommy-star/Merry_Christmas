@@ -167,8 +167,8 @@ let angle=0,velocity=0,drag=null,elapsed=0,last=0,frame,pulse=-10
 function layout(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   const mobile=portrait.matches
-  const size=mobile?Math.max(320,Math.min(innerHeight*.63,w*1.21))*.79:Math.min(h*.745,w*.56)
-  return {w,h,size,x:w*(mobile?.5:.735),y:mobile?size*.64:h*.49}
+  const size=mobile?Math.max(320,Math.min(innerHeight*.63,w*1.21))*(h<1.95*w?.738:.79):Math.min(h*.745,w*.56)
+  return {w,h,size,x:w*(mobile?.5:.735),y:mobile?size*.63:h*.49}
 }
 function renderer(){
   const program=gl.createProgram()
