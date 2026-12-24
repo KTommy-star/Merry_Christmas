@@ -95,11 +95,20 @@ function tree(){
   for(let i=0;i<1200;i++)point(sky,rand(),rand(),rand(),.002+rand()**5*.015,blue,4)
 }
 tree()
+// Local coordinates for a glowing heart above the star.
+const heart=[]
+for(let i=0;i<4700;i++){
+  const a=tau*rand(),r=(i<2400?1-rand()**3*.07:Math.sqrt(rand()))+.045*(rand()-.5)
+  const x=16*sin(a)**3+.65*(rand()-.5),y=13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)
+  point(heart,x*r*.008,(y+2)*r*.008,(rand()-.5)*.09*(1.1-r),.002+rand()**3*.013,
+    i%3?[1,.23,.21]:cream,6)
+}
 const vs=`
 attribute vec4 position;
 attribute vec3 color;
 attribute vec2 info;
 uniform vec4 view;
+uniform vec4 camera;
 uniform vec4 motion;
 uniform float height;
 varying vec3 tint;
@@ -112,7 +121,7 @@ void main(){
   tint=color;
   if(kind==4.){
     float snow=step(.76,id);
-    p.xy=fract(p.xy+snow*vec2(.012*sin(t*.6+id*234.)+.008*t,-t*(.016+.045*p.z)));
+    p.xy=fract(p.xy-vec2(.18*sin(camera.z),camera.y*.28)*(.15+p.z)+snow*vec2(.012*sin(t*.6+id*234.)+.008*t,-t*(.016+.045*p.z)));
     gl_Position=vec4(p.xy*2.-1.,.95,1.);
     gl_PointSize=max(1.5,s*min(height,1000.)*(.5+snow));
     tint*=.26+.62*flicker+snow*.34;
@@ -122,7 +131,7 @@ void main(){
   float u=clamp((kind<.5?position.w:(kind==5.?.488:p.y))+.45,0.,1.);
   float done=smoothstep(.65*u,.65*u+.35,motion.z);
   float spread=(1.-done)*(1.-step(2.5,kind))+motion.w*.095;
-  float a=motion.y+(1.-done)*(3.+id*2.)+motion.w*.35;
+  float a=motion.y+camera.z+(1.-done)*(3.+id*2.)+motion.w*.35;
   if(kind==5.){a=.46*sin(motion.y);p=vec3(0.,.488,0.)+(p-vec3(0.,.488,0.))*done;}
   if(kind<1.5){
     if(done<.005){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
@@ -135,7 +144,16 @@ void main(){
   }
   p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
   p.y-=.113*p.z;
-  float perspective=1.9/(1.9-p.z);
+  if(kind==6.){
+    float f=smoothstep(0.,.78,camera.w-.2*id);
+    p=position.xyz*(1.+.027*sin(3.*t))*f;
+    p.y+=.488+.35*f;
+    p.x+=sin(id*234.+t)*.14*f*(1.-f);
+    p.z+=cos(id*133.+t)*.17*f*(1.-f);
+    tint*=f*(.42+.75*flicker);
+  }
+  p.y-=camera.y;
+  float perspective=1.9/(camera.x-p.z);
   gl_Position=vec4(view.xy+p.xy*view.zw*perspective,-p.z,1.);
   gl_PointSize=max(1.,s*height*perspective*mix(.32,1.,done));
   float wave=exp(-65.*pow(abs(u-1.35*motion.z+.24),2.));
@@ -149,7 +167,7 @@ precision mediump float;
 varying vec3 tint;
 varying float kind;
 void main(){
-  if(kind>4.5||kind<.5){gl_FragColor=vec4(tint,1.);return;}
+  if(kind==5.||kind<.5){gl_FragColor=vec4(tint,1.);return;}
   vec2 q=gl_PointCoord*2.-1.;
   float d=dot(q,q);
   if(d>1.)discard;
@@ -184,8 +202,8 @@ function renderer(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const uniform=name=>gl.getUniformLocation(program,name)
-  const view=uniform('view'),motion=uniform('motion'),height=uniform('height')
-  const data=[sky,pine,balls,crown,lights,ground]
+  const view=uniform('view'),motion=uniform('motion'),height=uniform('height'),camera=uniform('camera')
+  const data=[sky,pine,balls,crown,lights,ground,heart]
   const buffer=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.bufferData(gl.ARRAY_BUFFER,data.reduce((sum,list)=>sum+list.length*4,0),gl.STATIC_DRAW)
@@ -210,6 +228,7 @@ function renderer(){
       gl.uniform1f(height,size*scale)
     },
     draw(t,progress,flash){
+      gl.uniform4f(camera,shot.distance,shot.focus,shot.orbit,shot.heart)
       gl.depthMask(true)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.uniform4f(motion,t,angle,progress,flash)
@@ -223,6 +242,7 @@ function renderer(){
       gl.depthMask(false)
       batches[4]()
       batches[5]()
+      if(shot.heart>0)batches[6]()
     }
   }
 }
@@ -242,22 +262,67 @@ function software(){
     draw(t,progress,flash){
       const {w,h,x,y,size}=dims
       c.clearRect(0,0,w,h)
-      const a=angle+2*(1-progress),s=sin(a),b=cos(a)
+      const a=angle+shot.orbit+2*(1-progress),s=sin(a),b=cos(a)
       for(const [u,v,z,r,color,shine] of dots){
-        const depth=b*z-s*u,k=size*1.9/(1.9-depth)
+        const depth=b*z-s*u,k=size*1.9/(shot.distance-depth)
         if(shine&&depth<0)continue
         c.globalAlpha=shine?.65+.35*sin(t*3+v*321):1
         c.fillStyle=color
         const radius=Math.max(.75,k*r*(shine?.16:.55))
         c.beginPath()
-        c.arc(x+k*(u*b+z*s)*(2-progress+flash*.2),y-k*(v-depth*.145),radius,0,tau)
+        c.arc(x+k*(u*b+z*s)*(2-progress+flash*.2),y-k*(v-depth*.113-shot.focus),radius,0,tau)
         c.fill()
+      }
+      if(shot.heart>0){
+        const k=size*1.9/shot.distance
+        c.fillStyle='#ffab81'
+        c.globalAlpha=shot.heart*.7
+        for(let i=0;i<heart.length;i+=18){
+          c.fillRect(x+k*heart[i]*shot.heart,y-k*(.488+(.35+heart[i+1])*shot.heart-shot.focus),2,2)
+        }
       }
     }
   }
 }
 const engine=gl?renderer():software()
+const article=document.querySelector('article'),story=document.querySelector('#story')
+const shade=document.querySelector('#shade'),hint=document.querySelector('#hint')
+// Distance, height of the focal point and azimuth along one continuous orbit.
+const stops=[[1.9,0,0],[1.27,-.12,1.38],[.97,.407,3.67],[.88,.838,4.68],[1.9,0,tau]]
+const titles=['','Three Years','A Wish','I Love You']
+const words=['','三年了，最让我心动的，<br>还是你笑起来的样子。','把树顶最亮的星星送给你，<br>愿你永远开心，万事无忧。','菲子，我爱你。<br>累了就歇一歇，你已经很棒了。']
+const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
+let step=0,target=0,shown=0,painted=-1
+const shot={distance:1.9,focus:0,orbit:0,heart:0}
+function advance(){
+  target++
+  painted=-1
+  pulse=elapsed
+  if(reduced.matches){step=target;paint()}
+}
+function cameraPath(){
+  const i=Math.floor(step)%4,u=step%1
+  const f=u*u*(3-2*u)
+  const lerp=k=>stops[i][k]*(1-f)+stops[i+1][k]*f
+  shot.distance=lerp(0)
+  shot.focus=lerp(1)
+  shot.orbit=lerp(2)
+  shot.heart=i===2?f:i===3?1-f:0
+  const next=(i+(u>=.5?1:0))%4
+  if(next!==shown){
+    shown=next
+    hint.textContent=hints[next]
+    story.innerHTML=next?'<em>'+titles[next]+'</em>'+words[next]:''
+  }
+  const opacity=Math.max(0,1-2.6*Math.min(u,1-u))
+  article.style.opacity=next===0?opacity:0
+  story.style.opacity=next?opacity:0
+  story.style.translate='0 '+((1-opacity)*(u<.5?-14:14))+'px'
+  shade.style.opacity=i===0?f:i===3?1-f:1
+  hint.style.opacity=step===target?.85:0
+}
 function paint(){
+  if(painted!==step){cameraPath();painted=step}
   const calm=reduced.matches
   const flash=calm?0:Math.max(0,1-(elapsed-pulse)/1.15)
   engine.draw(calm?0:elapsed,calm?1:Math.min(1,elapsed/2.65),sin(flash*PI)*flash)
@@ -276,6 +341,10 @@ function tick(now){
   const dt=Math.min(.06,(now-last)/1000)
   last=now
   elapsed+=dt
+  if(step<target){
+    const duration=[1.85,2.4,2.15,2.65][Math.floor(step)%4]
+    step=Math.min(target,step+dt*Math.min(2.5,1+.65*(target-Math.ceil(step)))/duration)
+  }
   if(!drag){
     angle+=(velocity+.16)*dt
     velocity*=Math.exp(-3.4*dt)
@@ -288,12 +357,15 @@ function sync(){
   else if(!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
 }
 canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
-  drag={x:e.clientX,start:e.clientX,t:e.timeStamp}
+  drag={id:e.pointerId,x:e.clientX,start:e.clientX,y:e.clientY,moved:false,t:e.timeStamp}
   velocity=0
 }
 canvas.onpointermove=e=>{
-  if(!drag)return
+  if(!drag||e.pointerId!==drag.id)return
+  if(Math.hypot(e.clientX-drag.start,e.clientY-drag.y)>7)drag.moved=true
+  if(!drag.moved)return
   const dx=(e.clientX-drag.x)*5/layout().size
   angle+=dx
   velocity=Math.max(-6,Math.min(6,dx*1000/Math.max(8,e.timeStamp-drag.t)))
@@ -301,9 +373,17 @@ canvas.onpointermove=e=>{
   drag.t=e.timeStamp
   if(reduced.matches)paint()
 }
-canvas.onlostpointercapture=e=>{
-  if(drag&&Math.abs(drag.x-drag.start)<6)pulse=elapsed
+canvas.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  if(!drag.moved)advance()
   drag=null
+}
+canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
+document.onkeydown=e=>{
+  if(!e.repeat&&(e.key==='Enter'||e.key===' ')){
+    e.preventDefault()
+    advance()
+  }
 }
 new ResizeObserver(resize).observe(canvas)
 document.addEventListener('visibilitychange',sync)

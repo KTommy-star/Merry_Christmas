@@ -6,12 +6,12 @@
 <title>菲子，圣诞快乐 ♡</title>
 <link rel="icon" href="data:,">
 <style>
-@font-face{font-family:Vibes;src:url(script.ttf);font-display:swap}
-@font-face{font-family:Letter;src:url(letters.ttf);font-display:swap}
+@font-face{font-family:Vibes;src:url(script.ttf?v=journey);font-display:swap}
+@font-face{font-family:Letter;src:url(letters.ttf?v=journey);font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:#020e25;color:#fffbef}
 main{position:relative;background:radial-gradient(ellipse at 73% 55%,#114068 0%,#071e3e 30%,transparent 60%),linear-gradient(155deg,#020916,#051630 60%,#010712);isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:320px}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
 article{pointer-events:none;position:absolute;top:49%;left:25%;width:51%;transform:translate(-50%,-50%);text-align:center;font:400 min(1.48vw,2.8svh)/1.95 Letter,STKaiti,serif;letter-spacing:.06em;text-shadow:0 2px 7px #00102c,0 0 18px #00102c}
 header{font:400 min(6.4vw,12svh)/1.3 Vibes,cursive;letter-spacing:0;color:#ffdfa5;text-shadow:0 0 20px #ffb45055,0 2px 4px #071330;white-space:nowrap}
 h1{font-size:1.8em;font-weight:400;letter-spacing:.13em;line-height:1.4;margin:.12em 0 .55em}
@@ -25,18 +25,35 @@ h1{font-size:1.52em;margin:.1em 0 .48em}
 svg{margin-top:.7em}
 }
 @media(prefers-reduced-motion:no-preference){
-article{animation:hello 1.4s ease-out}
+article> *{animation:hello 1.4s ease-out}
 @keyframes hello{from{opacity:.1;translate:0 12px}}
+}
+
+main{user-select:none;-webkit-user-select:none}
+canvas:active{cursor:grabbing}
+#shade,#hint,#story{pointer-events:none;position:absolute}
+#shade{inset:0;background:linear-gradient(90deg,#020c20 0%,#020c20eb 26%,transparent 58%);opacity:0}
+#story{top:48%;left:24%;width:46%;transform:translate(-50%,-50%);text-align:center;opacity:0;font: min(2.15vw,4.2svh)/1.78 Letter,serif;letter-spacing:.06em;text-shadow:0 2px 12px #00102c}
+#story em{display:block;color:#ffe0a6;font:normal 2.25em/1.4 Vibes,cursive;letter-spacing:0;text-shadow:0 0 24px #ffc16070}
+#hint{bottom:max(3.5%,env(safe-area-inset-bottom));left:25%;transform:translateX(-50%);font:14px Letter,serif;letter-spacing:.18em;color:#ffdfa5;white-space:nowrap;text-shadow:0 1px 6px #000}
+#hint::after,#hint::before{content:"✧";margin:0 12px}
+@media(max-aspect-ratio:6/5){
+  #hint{left:50%;font-size:clamp(11px,1.7svh,16px);bottom:max(1.6%,env(safe-area-inset-bottom))}
+  #shade{background:linear-gradient(0deg,#020d21 12%,#020d21f5 29%,transparent 54%)}
+  #story{top:77%;left:50%;width:100%;font-size:min(5.4vw,3svh)}
 }
 </style>
 <main>
-<canvas role="img" aria-label="可以拖动旋转、轻触点亮的三维圣诞树"></canvas>
+<canvas tabindex="0" role="button" aria-label="轻点或按回车推进镜头，拖动旋转圣诞树"></canvas>
+<div id="shade"></div>
 <article>
 <header lang="en">Merry Christmas</header>
 <h1>菲子，圣诞快乐</h1>
-<p>在一起三年了，还是每天都想见你。<br>愿你永远开心，万事无忧。<br>以后的每一个圣诞，我都想陪你过。</p>
+<p>在一起三年了，我还是好喜欢你。<br>愿你永远开心，万事无忧。<br>大胆去做喜欢的事，我永远支持你。</p>
 <svg viewBox="0 0 180 20" aria-hidden="true"><defs><linearGradient id="gold"><stop stop-color="currentColor" stop-opacity="0"/><stop offset=".5" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path stroke="url(#gold)" d="M0 10H72M108 10H180"/><path fill="currentColor" d="M90 18C88 15 77 9 83 4Q86 1 90 6Q94 1 97 4C103 9 92 15 90 18"/></svg>
 </article>
+<div id="story" aria-live="polite"></div>
+<div id="hint">轻点任意处，靠近圣诞树</div>
 </main>
-<script src="light.js"></script>
+<script src="light.js?v=journey"></script>
 </html>
