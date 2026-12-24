@@ -448,9 +448,46 @@ const garland=document.querySelector('.garland')
 const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
 let step=0,target=0,shown=0,painted=-1,holdUntil=0
 const shot={}
+// Prime the small files silently. Only a user gesture can unlock playback.
+const cues=['tree','rise','heart','home'].map(name=>
+  fetch('sounds/'+name+'.m4a').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
+let context,clips,playing,request=0
+function unlockSound(){
+  if(!window.AudioContext)return
+  if(!context){
+    try{context=new AudioContext()}catch{return}
+    clips=cues.map(data=>data.then(bytes=>bytes&&context.decodeAudioData(bytes)).catch(()=>null))
+  }
+  if(context.state!=='running')context.resume().catch(()=>{})
+}
+function hush(){
+  request++
+  if(!playing)return
+  const now=context.currentTime
+  playing.gain.gain.setValueAtTime(playing.gain.gain.value,now)
+  playing.gain.gain.linearRampToValueAtTime(0,now+.04)
+  playing.source.stop(now+.05)
+  playing=null
+}
+async function playCue(index){
+  if(!clips)return
+  hush()
+  const ticket=request
+  const buffer=await clips[index]
+  if(!buffer||ticket!==request||document.hidden)return
+  const source=context.createBufferSource(),gain=context.createGain()
+  source.buffer=buffer
+  gain.gain.setValueAtTime([.93,.4,.98,.76][index],context.currentTime)
+  source.connect(gain).connect(context.destination)
+  source.onended=()=>{if(playing?.source===source)playing=null}
+  playing={source,gain}
+  source.start()
+}
 function advance(){
   // A burst of taps can take us to the heart, but cannot skip its reveal.
   if(target%4===3&&(step<target||elapsed<holdUntil))return
+  unlockSound()
+  if(step===target||reduced.matches)playCue(target%4)
   target++
   painted=-1
   pulse=elapsed
@@ -521,8 +558,11 @@ function tick(now){
   if(elapsed<holdUntil&&elapsed+dt>=holdUntil)painted=-1
   elapsed+=dt
   if(step<target){
+    const segment=Math.floor(step)
     const duration=[3.45,3.85,4.25,3.55][Math.floor(step)%4]
     step=Math.min(target,step+dt*Math.min(1.8,1+.4*(target-Math.ceil(step)))/duration)
+    // Rapid taps queue camera moves. Start their cues as each move begins.
+    if(step>=segment+1&&target>segment+1)playCue((segment+1)%4)
     if(step===target&&target%4===3)holdUntil=elapsed+1.35
   }
   if(!drag){
@@ -532,6 +572,7 @@ function tick(now){
   paint()
 }
 function sync(){
+  if(document.hidden)hush()
   cancelAnimationFrame(frame)
   if(reduced.matches){holdUntil=0;step=target;paint()}
   else if(!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
