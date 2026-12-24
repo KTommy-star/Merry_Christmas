@@ -42,9 +42,9 @@ function tree(){
             const width=.002+rand()*.004,reach=.016+.026*rand()
             const dx=width*cos(dir),dz=width*sin(dir)
             const shade=c.map(k=>k*.34)
-            point(pine,x-dx,b-.005,z+dz,.01,shade,0,id)
-            point(pine,x+dx,b+.004,z-dz,.01,c,0,id)
-            point(pine,x+reach*sin(dir),b+.019*v-.014*u,z+reach*cos(dir),.01,c,0,id)
+            point(pine,x-dx,b-.005,z+dz,b,shade,0,id)
+            point(pine,x+dx,b+.004,z-dz,b,c,0,id)
+            point(pine,x+reach*sin(dir),b+.019*v-.014*u,z+reach*cos(dir),b,c,0,id)
           }
         }
         if(u>.58&&rand()<.64){
@@ -118,7 +118,8 @@ void main(){
     tint*=.26+.62*flicker+snow*.34;
     return;
   }
-  float u=clamp(p.y+.45,0.,1.);
+  // Keep each triangle together as it forms. Needle vertices share their anchor height.
+  float u=clamp((kind<.5?position.w:(kind==5.?.488:p.y))+.45,0.,1.);
   float done=smoothstep(.65*u,.65*u+.35,motion.z);
   float spread=(1.-done)*(1.-step(2.5,kind))+motion.w*.095;
   float a=motion.y+(1.-done)*(3.+id*2.)+motion.w*.35;
@@ -233,7 +234,7 @@ function software(){
   for(const list of [pine,balls,lights,ground,crown]){
     for(let i=0;i<list.length;i+=list===pine?297:9){
       const [x,y,z,r,...rgb]=list.slice(i,i+7)
-      dots.push([x,y,z,r,'rgb('+rgb.map(v=>Math.round(v*255)).join(',')+')',list===lights])
+      dots.push([x,y,z,list===pine?.013:list===crown?.028:r,'rgb('+rgb.map(v=>Math.round(v*255)).join(',')+')',list===lights])
     }
   }
   return {
