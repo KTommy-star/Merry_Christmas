@@ -565,7 +565,7 @@ const paths=[
   [finale,[1.78,1.78,11.04,-.12,.05,.12],[3.5,.64,11.71,.19,.26,.3],[2.65,.1,12.28,.09,.41,.13],[...home.slice(0,2),tau*2,...home.slice(3)]]
 ]
 const titles=['','Joy & Laughter','A Wish','Merry Christmas']
-const words=['','愿你一觉醒来有好消息，<br>睡前还有件小事，想起来就笑。','愿你许下的心愿慢慢成真，<br>也愿你有勇气，去试试新的可能。','愿你这一年，所遇皆暖，<br>每一天都被好好爱着。']
+const words=['','愿今夜落在你肩头的雪，<br>都化作来年为你开的花。','愿你许下的心愿慢慢成真，<br>也愿你有勇气，去试试新的可能。','愿你这一年，所遇皆暖，<br>每一天都被好好爱着。']
 const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
 const garland=document.querySelector('.garland')
 const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
@@ -597,8 +597,18 @@ function unlockSound(){
       const start=context.currentTime
       gain.gain.setValueAtTime(0,start)
       gain.gain.linearRampToValueAtTime(.19,start+1.8)
-      gain.gain.setValueAtTime(.19,start+buffer.duration-4)
-      gain.gain.linearRampToValueAtTime(0,start+buffer.duration)
+      // Blend the quiet tail into the opening once, then loop the joined buffer.
+      const overlap=Math.round(buffer.sampleRate*3)
+      const end=buffer.length-overlap
+      for(let ch=0;ch<buffer.numberOfChannels;ch++){
+        const samples=buffer.getChannelData(ch)
+        for(let i=0;i<overlap;i++){
+          const fade=i/(overlap-1)
+          samples[i]=samples[end+i]*(1-fade)+samples[i]*Math.min(1,fade*4)
+        }
+      }
+      source.loop=true
+      source.loopEnd=end/buffer.sampleRate
       source.connect(gain).connect(master)
       source.start()
     }).catch(()=>{})
