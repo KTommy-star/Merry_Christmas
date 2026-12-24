@@ -6,8 +6,8 @@
 <title>菲子，圣诞快乐 ♡</title>
 <link rel="icon" href="data:,">
 <style>
-@font-face{font-family:Vibes;src:url(script.ttf?v=wishes3);font-display:swap}
-@font-face{font-family:Letter;src:url(letters.ttf?v=snow4);font-display:swap}
+@font-face{font-family:Vibes;src:url(script.ttf?v=libra9);font-display:swap}
+@font-face{font-family:Letter;src:url(letters.ttf?v=libra9);font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:#020e25;color:#fffbef}
 main{position:relative;background:radial-gradient(ellipse at 73% 55%,#114068 0%,#071e3e 30%,transparent 60%),linear-gradient(155deg,#020916,#051630 60%,#010712);isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:320px}
@@ -84,6 +84,7 @@ button{position:absolute;bottom:max(1.6%,env(safe-area-inset-bottom));height:38p
   <path id="heart-line" fill="url(#rose)" pathLength="100" stroke="url(#rim)" stroke-width=".55" stroke-linejoin="round"/>
 <path class="trace" fill="none" stroke="#fff9ca" stroke-width="1.15" pathLength="100" stroke-linecap="round" stroke-dasharray="3 47"/></svg></div>
 <canvas tabindex="0" role="button" aria-label="轻点或按回车推进镜头，拖动旋转圣诞树"></canvas>
+<canvas id="winter" aria-hidden="true" style="pointer-events:none"></canvas>
 <div id="aura"></div>
 <div id="shade"></div>
 <div class="garland" aria-hidden="true">
@@ -119,5 +120,6 @@ button{position:absolute;bottom:max(1.6%,env(safe-area-inset-bottom));height:38p
 <path class="silent" d="M16 10l5 5m0-5-5 5"/>
 </svg></button>
 </main>
-<script src="light.js?v=snow4"></script>
+<script src="winter.js?v=libra9"></script>
+<script src="light.js?v=libra9"></script>
 </html>

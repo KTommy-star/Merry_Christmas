@@ -558,39 +558,72 @@ const home=[1.9,0,0,0,.113,0]
 const island=[2.68,.015,3.72,0,.43,0]
 const nova=[.87,.505,8.15,0,-.07,0]
 const finale=[1.35,2.25,10.5,0,0,0]
+const bells=[1.08,-.19,1.48,-.08,-.12,.28]
+const frost=[1.86,1.47,4.93,.16,.2,0]
+const scales=[1.54,1.94,5.92,0,0,0]
+const cottage=[1.75,1.42,6.88,0,0,0]
+const moon=[1.12,1.83,9.58,0,0,0]
 const paths=[
-  [home,[1.36,-.32,.52,-.2,-.14,.13],[.94,-.28,1.56,-.31,-.22,.21],[1.29,.16,2.36,.12,.64,-.06],[2.18,.17,3.17,.1,.9,-.04],island],
-  [island,[2.05,-.06,4.38,.19,.27,.13],[1.01,-.14,5.45,.42,-.09,.21],[.8,.13,6.72,-.27,-.32,-.115],[1.22,.39,7.54,-.16,.11,-.09],nova],
-  [nova,[.72,.49,8.52,.12,.02,.035],[.43,.492,9.06,.42,.01,0],[.48,.76,9.65,.1,0,0],[.99,1.8,10.2,-.09,0,0],finale],
+  [home,[1.61,-.2,.4,-.12,-.05,.08],[1.3,-.31,1,-.24,-.21,.18],bells],
+  [bells,[.97,-.13,1.87,-.24,-.09,.18],[1.4,.12,2.35,.16,.62,.04],[2.18,.17,3.17,.1,.9,-.04],island],
+  [island,[2.1,.22,4.03,.14,.34,.05],[1.36,.65,4.65,.22,.08,0],frost],
+  [frost,[1.35,1.72,5.43,-.2,.1,0],scales],
+  [scales,[1.71,1.87,6.48,.1,-.1,.13],cottage],
+  [cottage,[1.88,.95,7.2,-.21,.05,-.18],[1.22,.51,7.66,-.1,.11,-.08],nova],
+  [nova,[.72,.49,8.52,.12,.02,.035],[.43,.492,9.06,.42,.01,0],[.54,.91,9.3,.1,0,0],moon],
+  [moon,[1.24,2.03,9.97,-.1,0,0],finale],
   [finale,[1.78,1.78,11.04,-.12,.05,.12],[3.5,.64,11.71,.19,.26,.3],[2.65,.1,12.28,.09,.41,.13],[...home.slice(0,2),tau*2,...home.slice(3)]]
 ]
-const titles=['','Joy & Laughter','A Wish','Merry Christmas']
-const words=['','愿今夜落在你肩头的雪，<br>都化作来年为你开的花。','愿你许下的心愿慢慢成真，<br>也愿你有勇气，去试试新的可能。','愿你这一年，所遇皆暖，<br>每一天都被好好爱着。']
-const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
+const titles=['','Golden Bells','Joy & Laughter','First Snow','Libra','Winter Wishes','A Wish','Moonlight','Merry Christmas']
+const words=['',
+  '愿圣诞的铃声捎来好消息，<br>一声是平安，一声是欢喜。',
+  '愿今夜落在你肩头的雪，<br>都化作来年为你开的花。',
+  '愿你年年看雪，<br>都有第一回见雪时的雀跃。',
+  '九月的星星认得你，<br>愿它们把好运带进你的每个冬天。',
+  '愿你晚归的每一个雪夜，<br>都有一盏灯，为你亮着。',
+  '愿你许下的心愿慢慢成真，<br>也愿你有勇气，去试试新的可能。',
+  '愿月光铺满你想走的路，<br>一路有风景，也有好心情。',
+  '愿你这一年，所遇皆暖，<br>每一天都被好好爱着。']
+const hints=['轻点任意处，靠近圣诞树','轻点，飞向星河','轻点，接一片雪花','轻点，找找你的星座','轻点，去雪地里的小屋','轻点，去看树顶的星星','轻点，去湖边许愿','轻点，接住这颗星','轻点，回到圣诞树旁']
+const durations=[2.9,3.1,3.4,3.65,3.55,3.15,3.85,3.55,3.55]
+const sounds=[0,1,2,3,0,1,3,2,3]
+const count=paths.length
+const winter=createWinter(document.querySelector('#winter'))
 const garland=document.querySelector('.garland')
 const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
-let step=0,target=0,shown=0,painted=-1,holdUntil=0
+let step=0,target=0,shown=0,painted=-1,holdUntil=0,pace=1,through=0
 const shot={}
 // Prime the small files silently. Only a user gesture can unlock playback.
 const cues=['tree','rise','heart','home'].map(name=>
   fetch('sounds/'+name+'.m4a').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
-let context,clips,playing,request=0
+let context,playing,request=0
 const musicData=fetch('sounds/noel.m4a').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+// Decode outside the first pointer event so playback cannot stall the camera.
+const decoder=window.OfflineAudioContext?new OfflineAudioContext(2,1,48000):null
+function decode(data){
+  return data.then(bytes=>bytes&&decoder?.decodeAudioData(bytes)).catch(()=>null)
+}
+const clips=cues.map(decode)
+const score=decode(musicData)
 let scoreStarted=false,master
 function calmMode(){return reduced.matches&&!allowMotion}
+function prepareSound(){
+  if(context||!window.AudioContext)return
+  try{context=new AudioContext()}catch{return}
+  master=context.createGain()
+  master.connect(context.destination)
+  if(context.state==='running')context.suspend().catch(()=>{})
+}
+// Warm up the device before animation starts. No audio is played without a tap.
+prepareSound()
 function unlockSound(){
   if(muted)return
-  if(!window.AudioContext)return
-  if(!context){
-    try{context=new AudioContext()}catch{return}
-    master=context.createGain()
-    master.connect(context.destination)
-    clips=cues.map(data=>data.then(bytes=>bytes&&context.decodeAudioData(bytes)).catch(()=>null))
-  }
+  prepareSound()
+  if(!context)return
   if(context.state!=='running')context.resume().catch(()=>{})
   if(!scoreStarted){
     scoreStarted=true
-    musicData.then(bytes=>bytes&&context.decodeAudioData(bytes)).then(buffer=>{
+    score.then(buffer=>{
       if(!buffer)return
       const source=context.createBufferSource(),gain=context.createGain()
       source.buffer=buffer
@@ -624,7 +657,7 @@ function hush(){
   playing=null
 }
 async function playCue(index){
-  if(!clips||muted)return
+  if(!context||muted)return
   hush()
   const ticket=request
   const buffer=await clips[index]
@@ -639,9 +672,9 @@ async function playCue(index){
 }
 function advance(){
   // A burst of taps can take us to the heart, but cannot skip its reveal.
-  if(target%4===3&&(step<target||elapsed<holdUntil))return
+  if(target%count===count-1&&(step<target||elapsed<holdUntil))return
   unlockSound()
-  if(step===target||calmMode())playCue(target%4)
+  if(step===target||calmMode())playCue(sounds[target%count])
   target++
   painted=-1
   pulse=elapsed
@@ -652,35 +685,47 @@ function smooth(lo,hi,v){
   return x*x*(3-2*x)
 }
 function rail(path,u){
-  const pos=(.5-.5*cos(PI*u))*(path.length-1)
+  // Ease into a stop, but share a tangent when a following move is queued.
+  const i=Math.floor(step)%count
+  const prev=paths[(i+count-1)%count],next=paths[(i+1)%count]
+  const joinIn=through*(u<.5?u*(1-u*2)**2:0)
+  const joinOut=u>.5?(1-u)*(2*u-1)**2*smooth(0,.2,target-step-.8):0
+  const pos=(.5-.5*cos(PI*u)+.48*(joinIn-joinOut))*(path.length-1)
   const j=Math.min(path.length-2,Math.floor(pos)),t=pos-j
-  const a=path[Math.max(0,j-1)],b=path[j],c=path[j+1],d=path[Math.min(path.length-1,j+2)]
+  const a=j?path[j-1]:prev.at(-2).map((v,k)=>k===2&&i===0?v-2*tau:v)
+  const b=path[j],c=path[j+1]
+  const d=path[j+2]||next[1].map((v,k)=>k===2&&i===count-1?v+2*tau:v)
   return b.map((v,k)=>v+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-d[k]+t*(3*(v-c[k])+d[k]-a[k]))))
 }
 function cameraPath(){
-  const i=Math.floor(step)%4,u=step%1
+  const i=Math.floor(step)%count,u=step%1
   const [distance,focus,orbit,roll,pitch,pan]=rail(paths[i],u)
   Object.assign(shot,{distance,focus,orbit,roll,pitch,pan})
-  shot.center=i===0?smooth(0,.7,u):i===3?1-smooth(.42,1,u):1
-  shot.purple=i===1?smooth(.22,.84,u):i===2?1:i===3?1-smooth(0,.54,u):0
-  const rose=i===2?smooth(.38,.78,u):i===3?1-smooth(.06,.48,u):0
-  shot.heart=i===2?smooth(.38,.92,u):i===3?1-smooth(0,.4,u):0
-  shot.disk=(i===0?smooth(.38,.87,u):i===3?1-smooth(.45,.83,u):1)*(1-.86*rose)
-  shot.speed=sin(PI*u)**(i===2?2:4)*(i===2?1.15:.46)
+  const pos=i+u
+  shot.center=smooth(0,.7,pos)*(1-smooth(8.42,9,pos))
+  shot.purple=smooth(2.65,4,pos)*(1-smooth(8,8.54,pos))
+  const rose=smooth(7.28,7.8,pos)*(1-smooth(8.06,8.48,pos))
+  shot.heart=smooth(7.34,7.92,pos)*(1-smooth(8,8.4,pos))
+  const aroundTree=smooth(1.24,1.86,pos)-smooth(2.15,2.9,pos)
+  const aroundStar=smooth(5.2,5.9,pos)-smooth(6.2,6.88,pos)
+  const aroundHeart=.14*smooth(7.2,7.8,pos)+.86*smooth(8,8.4,pos)-smooth(8.45,8.83,pos)
+  shot.disk=aroundTree+aroundStar+aroundHeart
+  shot.speed=sin(PI*u)**4*(i===6?1.15:i===3?.1:.43)
+  shot.pos=pos
   layers[0].style.opacity=shot.center
   layers[1].style.opacity=shot.purple
   layers[2].style.opacity=rose
-  layers[3].style.opacity=(i===2?.8:.22)*Math.exp(-(((u-.475)*12)**2))
+  layers[3].style.opacity=(i===6?.8:i===3?.05:.18)*Math.exp(-(((u-.475)*12)**2))
   seal.style.opacity=smooth(.68,.96,shot.heart)
   seal.style.scale=.88+.12*shot.heart
-  const next=(i+(u>=.5?1:0))%4
+  const next=(i+(u>=.5?1:0))%count
   if(next!==shown){
     shown=next
     hint.textContent=hints[next]
     story.innerHTML=next?'<em>'+titles[next]+'</em>'+words[next]:''
   }
-  const opacity=1-smooth(.01,.21,Math.min(u,1-u))
-  garland.style.opacity=opacity*(next===0?.88:next===3?.76:.28)
+  const opacity=1-smooth(.045,.255,Math.min(u,1-u))
+  garland.style.opacity=opacity*(next===0?.88:next===8?.76:.28)
   garland.style.translate='0 '+(-25*(1-opacity))+'%'
   article.style.opacity=next===0?opacity:0
   story.style.opacity=next?opacity:0
@@ -694,12 +739,14 @@ function paint(){
   const calm=calmMode()
   const flash=calm?0:Math.max(0,1-(elapsed-pulse)/1.15)
   engine.draw(calm?0:elapsed,calm?1:Math.min(1,elapsed/2.65),sin(flash*PI)*flash)
+  winter.draw(shot.pos,calm?0:elapsed,angle)
 }
 function resize(){
   const dims=layout()
   const scale=Math.min(devicePixelRatio,gl?2:1.25,Math.sqrt(2300000/(dims.w*dims.h)))
   canvas.width=dims.w*scale
   canvas.height=dims.h*scale
+  winter.resize(dims,scale)
   engine.resize(dims,scale)
   painted=-1
   paint()
@@ -713,11 +760,14 @@ function tick(now){
   elapsed+=dt
   if(step<target){
     const segment=Math.floor(step)
-    const duration=[3.45,3.85,4.25,3.55][Math.floor(step)%4]
-    step=Math.min(target,step+dt*Math.min(1.8,1+.4*(target-Math.ceil(step)))/duration)
+    const duration=durations[segment%count]
+    const goal=1+Math.min(.48,Math.max(0,target-step-1)*.29)
+    pace+=(goal-pace)*(1-Math.exp(-dt*3))
+    step=Math.min(target,step+dt*pace/duration)
+    if(step>=segment+1)through=step===target?0:1
     // Rapid taps queue camera moves. Start their cues as each move begins.
-    if(step>=segment+1&&target>segment+1)playCue((segment+1)%4)
-    if(step===target&&target%4===3)holdUntil=elapsed+1.35
+    if(step>=segment+1&&target>segment+1)playCue(sounds[(segment+1)%count])
+    if(step===target&&target%count===count-1)holdUntil=elapsed+1.35
   }
   if(!drag){
     angle+=(velocity+.16)*dt
@@ -740,7 +790,7 @@ function sync(){
   if(document.hidden){
     hush()
     if(context)context.suspend().catch(()=>{})
-  }else if(context&&!muted)context.resume().catch(()=>{})
+  }else if(context&&scoreStarted&&!muted)context.resume().catch(()=>{})
   cancelAnimationFrame(frame)
   if(calmMode()){holdUntil=0;step=target;paint()}
   else if(!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
