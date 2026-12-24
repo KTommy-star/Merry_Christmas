@@ -95,13 +95,45 @@ function tree(){
   for(let i=0;i<1200;i++)point(sky,rand(),rand(),rand(),.002+rand()**5*.015,blue,4)
 }
 tree()
-// Local coordinates for a glowing heart above the star.
-const heart=[]
-for(let i=0;i<4700;i++){
-  const a=tau*rand(),r=(i<2400?1-rand()**3*.07:Math.sqrt(rand()))+.045*(rand()-.5)
-  const x=16*sin(a)**3+.65*(rand()-.5),y=13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)
-  point(heart,x*r*.008,(y+2)*r*.008,(rand()-.5)*.09*(1.1-r),.002+rand()**3*.013,
-    i%3?[1,.23,.21]:cream,6)
+// Uniform arc-length samples keep the heart luminous even around the notch.
+const heart=[],galaxy=[],flight=[],flares=[]
+const seal=document.querySelector('#seal')
+const outline=[]
+let lengthTotal=0
+for(let i=0;i<=720;i++){
+  const a=tau*i/720,x=.5*sin(a)**3
+  const y=(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)+2)/32
+  if(i)lengthTotal+=Math.hypot(x-outline[i-1].x,y-outline[i-1].y)
+  outline.push({x,y,d:lengthTotal})
+}
+seal.querySelector('path').setAttribute('d',outline.map(({x,y},i)=>(i?'L':'M')+(100*x).toFixed(2)+' '+(-100*y).toFixed(2)).join('')+'Z')
+for(let i=0,j=0;i<10500;i++){
+  while(outline[j].d<lengthTotal*i/10500)j++
+  const {x,y}=outline[j],edge=i%3!==0
+  const r=edge?1+(rand()-.5)*.15*rand()**2:Math.sqrt(rand())
+  point(heart,x*r,y*r,(rand()-.5)*.28*Math.sqrt(Math.max(0,1-r*r)),
+    .005+rand()**4*.026,edge?(i%4?[1,.46,.24]:cream):[1,.16,.27],6)
+}
+for(let i=0;i<12500;i++){
+  const q=rand(),r=.39+q*1.65,a=q*5.7+tau*(i%3)/3+(rand()-.5)*(.1+q*.5)
+  radial(galaxy,r,a,(rand()-.5)*(.012+q*.17),.003+rand()**5*.036,
+    i%7===0?cream:i%2?[.18,.67,1]:[.43,1,.86],7)
+}
+for(let i=0;i<3900;i++){
+  const a=rand()*tau,r=.18+rand()**2*.49
+  radial(flight,r,a,rand(),.004+rand()**3*.03,i%3?cream:blue,8)
+}
+for(let j=0;j<8;j++){
+  const a=j*tau/8+.27
+  for(let i=0;i<460;i++){
+    const v=rand()*tau,r=rand()**.35
+    point(flares,cos(v)*r,sin(v)*r,a,.006+rand()*.019,j%2?cream:[1,.37,.38],9,j/8)
+  }
+}
+const trails=[]
+for(let i=0;i<940;i++){
+  const a=rand()*tau,r=.09+rand()*.78,z=rand(),c=i%2?cream:blue
+  for(const end of [0,1])radial(trails,r,a,z,end,c,10,0)
 }
 const vs=`
 attribute vec4 position;
@@ -109,6 +141,9 @@ attribute vec3 color;
 attribute vec2 info;
 uniform vec4 view;
 uniform vec4 camera;
+uniform vec4 lens; // roll, pitch, horizontal tracking and flight intensity
+uniform vec4 stage; // aspect-correct heart size, cinematic framing, galaxy
+uniform vec4 scene; // camera travel, star field, heart diameter in pixels, screen ratio
 uniform vec4 motion;
 uniform float height;
 varying vec3 tint;
@@ -127,6 +162,54 @@ void main(){
     tint*=.26+.62*flicker+snow*.34;
     return;
   }
+  vec2 center=mix(view.xy,vec2(0.,.28),stage.z);
+  if(kind==6.||kind==9.){
+    float beat=1.+.022*sin(3.*t);
+    if(kind==6.){
+      float f=smoothstep(.06,.94,camera.w-.055*id);
+      float a=id*138.+(1.-f)*6.;
+      vec2 q=position.xy*beat/(1.-p.z*.58);
+      q.x+=p.z*.17*sin(t);
+      q=mix(vec2(cos(a),sin(a))*(1.3+id),q,f);
+      gl_Position=vec4(center+stage.xy*q,0.,1.);
+      gl_PointSize=max(1.6,s*scene.z*(1.+.21*sin(t+id*300.)));
+      tint*=f*(.32+.76*flicker);
+    }else{
+      float age=fract(t*.27+id*3.);
+      vec2 origin=vec2(cos(p.z)*.82,sin(p.z)*.53);
+      vec2 q=origin+p.xy*.32*(1.-pow(1.-age,3.));
+      q.y-=age*age*.16;
+      gl_Position=vec4(center+stage.xy*q,0.,1.);
+      gl_PointSize=max(1.5,s*scene.z);
+      tint*=smoothstep(.62,1.,camera.w)*sin(age*3.14159)*(1.-age)*1.45;
+    }
+    return;
+  }
+  if(kind==8.||kind==10.){
+    float z=fract(p.y-scene.x);
+    float a=p.y*6.+t*.14+camera.z*.5;
+    vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz/(.08+z);
+    if(kind==10.){
+      q*=1.-s*lens.w*.38;
+      tint*=(1.-s)*.68;
+    }
+    gl_Position=vec4(center+q*stage.xy,0.,1.);
+    gl_PointSize=max(1.,s*scene.z/(.15+z));
+    tint*=lens.w*(1.-z)*1.45;
+    return;
+  }
+  if(kind==7.){
+    float spin=t*.055+camera.z*.54;
+    vec2 q=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*p.xz;
+    float slope=mix(.36,.72,scene.y);
+    float tilt=mix(-.14,.58,scene.y)+lens.x;
+    vec2 disk=vec2(q.x,q.y*slope+p.y);
+    disk=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*disk;
+    gl_Position=vec4(center+disk*stage.xy*1.04,-q.y*.26,1.);
+    gl_PointSize=max(1.5,s*scene.z*(1.45+.36*q.y));
+    tint=mix(color,color.bgr*vec3(1.,.53,1.7),scene.y)*stage.w*(.48+.85*flicker);
+    return;
+  }
   // Keep each triangle together as it forms. Needle vertices share their anchor height.
   float u=clamp((kind<.5?position.w:(kind==5.?.488:p.y))+.45,0.,1.);
   float done=smoothstep(.65*u,.65*u+.35,motion.z);
@@ -143,19 +226,13 @@ void main(){
     p.y+=spread*(id-.5)*.28;
   }
   p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
-  p.y-=.113*p.z;
-  if(kind==6.){
-    float f=smoothstep(0.,.78,camera.w-.2*id);
-    p=position.xyz*(1.+.027*sin(3.*t))*f;
-    p.y+=.488+.35*f;
-    p.x+=sin(id*234.+t)*.14*f*(1.-f);
-    p.z+=cos(id*133.+t)*.17*f*(1.-f);
-    tint*=f*(.42+.75*flicker);
-  }
   p.y-=camera.y;
-  float perspective=1.9/(camera.x-p.z);
-  gl_Position=vec4(view.xy+p.xy*view.zw*perspective,-p.z,1.);
-  gl_PointSize=max(1.,s*height*perspective*mix(.32,1.,done));
+  p.yz=mat2(cos(lens.y),sin(lens.y),-sin(lens.y),cos(lens.y))*p.yz;
+  p.x+=lens.z;
+  p.xy=mat2(cos(lens.x),sin(lens.x),-sin(lens.x),cos(lens.x))*p.xy;
+  float perspective=1.9/max(.095,camera.x-p.z);
+  gl_Position=vec4(center+p.xy*view.zw*perspective,-p.z,1.);
+  gl_PointSize=clamp(s*height*perspective*mix(.32,1.,done),1.,190.);
   float wave=exp(-65.*pow(abs(u-1.35*motion.z+.24),2.));
   if(kind==0.)tint+=vec3(.3,.19,.04)*wave;
   if(kind==2.)tint*=(.4+.83*flicker+wave+motion.w)*(.76+p.z);
@@ -167,6 +244,7 @@ precision mediump float;
 varying vec3 tint;
 varying float kind;
 void main(){
+  if(kind==10.){gl_FragColor=vec4(tint,0.);return;}
   if(kind==5.||kind<.5){gl_FragColor=vec4(tint,1.);return;}
   vec2 q=gl_PointCoord*2.-1.;
   float d=dot(q,q);
@@ -203,7 +281,9 @@ function renderer(){
   gl.useProgram(program)
   const uniform=name=>gl.getUniformLocation(program,name)
   const view=uniform('view'),motion=uniform('motion'),height=uniform('height'),camera=uniform('camera')
-  const data=[sky,pine,balls,crown,lights,ground,heart]
+  const lens=uniform('lens'),stage=uniform('stage'),scene=uniform('scene')
+  let diameter
+  const data=[sky,pine,balls,crown,lights,ground,heart,galaxy,flight,flares,trails]
   const buffer=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.bufferData(gl.ARRAY_BUFFER,data.reduce((sum,list)=>sum+list.length*4,0),gl.STATIC_DRAW)
@@ -218,17 +298,21 @@ function renderer(){
     gl.bufferSubData(gl.ARRAY_BUFFER,offset*36,new Float32Array(list))
     first+=count
     list.length=0
-    return ()=>gl.drawArrays(list===crown||list===pine?gl.TRIANGLES:gl.POINTS,offset,count)
+    return ()=>gl.drawArrays(list===crown||list===pine?gl.TRIANGLES:list===trails?gl.LINES:gl.POINTS,offset,count)
   })
   gl.blendFunc(gl.ONE,gl.ONE)
   return {
     resize({w,h,x,y,size},scale){
+      diameter=Math.min(w*.75,h*.55)*scale
       gl.viewport(0,0,canvas.width,canvas.height)
       gl.uniform4f(view,x*2/w-1,1-y*2/h,size*2/w,size*2/h)
       gl.uniform1f(height,size*scale)
     },
     draw(t,progress,flash){
       gl.uniform4f(camera,shot.distance,shot.focus,shot.orbit,shot.heart)
+      gl.uniform4f(lens,shot.roll,shot.pitch,shot.pan,shot.speed)
+      gl.uniform4f(stage,diameter*2/canvas.width,diameter*2/canvas.height,shot.center,shot.disk)
+      gl.uniform4f(scene,step*3,shot.purple,diameter,0)
       gl.depthMask(true)
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.uniform4f(motion,t,angle,progress,flash)
@@ -242,7 +326,10 @@ function renderer(){
       gl.depthMask(false)
       batches[4]()
       batches[5]()
-      if(shot.heart>0)batches[6]()
+      if(shot.disk>0)batches[7]()
+      gl.disable(gl.DEPTH_TEST)
+      if(shot.speed>0){batches[8]();batches[10]()}
+      if(shot.heart>0){batches[6]();batches[9]()}
     }
   }
 }
@@ -260,11 +347,13 @@ function software(){
   return {
     resize(d,scale){dims=d;c.scale(scale,scale)},
     draw(t,progress,flash){
-      const {w,h,x,y,size}=dims
+      const {w,h,size}=dims
+      const x=dims.x*(1-shot.center)+w*.5*shot.center
+      const y=dims.y*(1-shot.center)+h*.36*shot.center
       c.clearRect(0,0,w,h)
       const a=angle+shot.orbit+2*(1-progress),s=sin(a),b=cos(a)
       for(const [u,v,z,r,color,shine] of dots){
-        const depth=b*z-s*u,k=size*1.9/(shot.distance-depth)
+        const depth=b*z-s*u,k=size*1.9/Math.max(.12,shot.distance-depth)
         if(shine&&depth<0)continue
         c.globalAlpha=shine?.65+.35*sin(t*3+v*321):1
         c.fillStyle=color
@@ -274,11 +363,11 @@ function software(){
         c.fill()
       }
       if(shot.heart>0){
-        const k=size*1.9/shot.distance
+        const k=Math.min(.75*w,.55*h)
         c.fillStyle='#ffab81'
         c.globalAlpha=shot.heart*.7
         for(let i=0;i<heart.length;i+=18){
-          c.fillRect(x+k*heart[i]*shot.heart,y-k*(.488+(.35+heart[i+1])*shot.heart-shot.focus),2,2)
+          c.fillRect(x+k*heart[i]*shot.heart,y-k*heart[i+1]*shot.heart,2,2)
         }
       }
     }
@@ -287,39 +376,70 @@ function software(){
 const engine=gl?renderer():software()
 const article=document.querySelector('article'),story=document.querySelector('#story')
 const shade=document.querySelector('#shade'),hint=document.querySelector('#hint')
-// Distance, height of the focal point and azimuth along one continuous orbit.
-const stops=[[1.9,0,0],[1.27,-.12,1.38],[.97,.407,3.67],[.88,.838,4.68],[1.9,0,tau]]
-const titles=['','Three Years','A Wish','I Love You']
-const words=['','三年了，最让我心动的，<br>还是你笑起来的样子。','把树顶最亮的星星送给你，<br>愿你永远开心，万事无忧。','菲子，我爱你。<br>累了就歇一歇，你已经很棒了。']
+// Cubic camera rails. Each row controls distance, altitude, yaw, bank, pitch and lateral offset.
+const home=[1.9,0,0,0,.113,0]
+const island=[2.68,.015,3.72,0,.43,0]
+const nova=[.87,.505,8.15,0,-.07,0]
+const finale=[1.35,2.25,10.5,0,0,0]
+const paths=[
+  [home,[1.36,-.32,.52,-.2,-.14,.13],[.94,-.28,1.56,-.31,-.22,.21],[1.29,.16,2.36,.12,.64,-.06],[2.18,.17,3.17,.1,.9,-.04],island],
+  [island,[2.05,-.06,4.38,.19,.27,.13],[1.01,-.14,5.45,.42,-.09,.21],[.8,.13,6.72,-.27,-.32,-.115],[1.22,.39,7.54,-.16,.11,-.09],nova],
+  [nova,[.72,.49,8.52,.12,.02,.035],[.43,.492,9.06,.42,.01,0],[.48,.76,9.65,.1,0,0],[.99,1.8,10.2,-.09,0,0],finale],
+  [finale,[1.78,1.78,11.04,-.12,.05,.12],[3.5,.64,11.71,.19,.26,.3],[2.65,.1,12.28,.09,.41,.13],[...home.slice(0,2),tau*2,...home.slice(3)]]
+]
+const titles=['','Three Years','A Wish','Merry Christmas']
+const words=['','三年了，最让我心动的，<br>还是你笑起来的样子。','把树顶最亮的星星送给你，<br>愿你永远开心，万事无忧。','菲子，我爱你。']
 const hints=['轻点任意处，靠近圣诞树','轻点，去看树顶的星星','轻点，接住这颗星','轻点，回到圣诞树旁']
-let step=0,target=0,shown=0,painted=-1
-const shot={distance:1.9,focus:0,orbit:0,heart:0}
+const layers=['cosmos','dawn','ember','aura'].map(id=>document.getElementById(id))
+let step=0,target=0,shown=0,painted=-1,holdUntil=0
+const shot={}
 function advance(){
+  // A burst of taps can take us to the heart, but cannot skip its reveal.
+  if(target%4===3&&(step<target||elapsed<holdUntil))return
   target++
   painted=-1
   pulse=elapsed
-  if(reduced.matches){step=target;paint()}
+  if(reduced.matches){holdUntil=0;step=target;paint()}
+}
+function smooth(lo,hi,v){
+  const x=Math.min(1,Math.max(0,(v-lo)/(hi-lo)))
+  return x*x*(3-2*x)
+}
+function rail(path,u){
+  const pos=(.5-.5*cos(PI*u))*(path.length-1)
+  const j=Math.min(path.length-2,Math.floor(pos)),t=pos-j
+  const a=path[Math.max(0,j-1)],b=path[j],c=path[j+1],d=path[Math.min(path.length-1,j+2)]
+  return b.map((v,k)=>v+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-d[k]+t*(3*(v-c[k])+d[k]-a[k]))))
 }
 function cameraPath(){
   const i=Math.floor(step)%4,u=step%1
-  const f=u*u*(3-2*u)
-  const lerp=k=>stops[i][k]*(1-f)+stops[i+1][k]*f
-  shot.distance=lerp(0)
-  shot.focus=lerp(1)
-  shot.orbit=lerp(2)
-  shot.heart=i===2?f:i===3?1-f:0
+  const [distance,focus,orbit,roll,pitch,pan]=rail(paths[i],u)
+  Object.assign(shot,{distance,focus,orbit,roll,pitch,pan})
+  shot.center=i===0?smooth(0,.7,u):i===3?1-smooth(.42,1,u):1
+  shot.purple=i===1?smooth(.22,.84,u):i===2?1:i===3?1-smooth(0,.54,u):0
+  const rose=i===2?smooth(.38,.78,u):i===3?1-smooth(.06,.48,u):0
+  shot.heart=i===2?smooth(.38,.92,u):i===3?1-smooth(0,.4,u):0
+  shot.disk=(i===0?smooth(.38,.87,u):i===3?1-smooth(.45,.83,u):1)*(1-.86*rose)
+  shot.speed=sin(PI*u)**(i===2?2:4)*(i===2?1.15:.46)
+  layers[0].style.opacity=shot.center
+  layers[1].style.opacity=shot.purple
+  layers[2].style.opacity=rose
+  layers[3].style.opacity=(i===2?.8:.22)*Math.exp(-(((u-.475)*12)**2))
+  seal.style.opacity=smooth(.68,.96,shot.heart)
+  seal.style.scale=.88+.12*shot.heart
   const next=(i+(u>=.5?1:0))%4
   if(next!==shown){
     shown=next
     hint.textContent=hints[next]
     story.innerHTML=next?'<em>'+titles[next]+'</em>'+words[next]:''
   }
-  const opacity=Math.max(0,1-2.6*Math.min(u,1-u))
+  const opacity=1-smooth(.01,.21,Math.min(u,1-u))
   article.style.opacity=next===0?opacity:0
   story.style.opacity=next?opacity:0
   story.style.translate='0 '+((1-opacity)*(u<.5?-14:14))+'px'
-  shade.style.opacity=i===0?f:i===3?1-f:1
-  hint.style.opacity=step===target?.85:0
+  shade.style.opacity=next?opacity:0
+  hint.style.left=next||portrait.matches?'50%':'25%'
+  hint.style.opacity=step===target&&elapsed>=holdUntil?.85:0
 }
 function paint(){
   if(painted!==step){cameraPath();painted=step}
@@ -333,6 +453,7 @@ function resize(){
   canvas.width=dims.w*scale
   canvas.height=dims.h*scale
   engine.resize(dims,scale)
+  painted=-1
   paint()
 }
 function tick(now){
@@ -340,10 +461,12 @@ function tick(now){
   if(now-last<14)return
   const dt=Math.min(.06,(now-last)/1000)
   last=now
+  if(elapsed<holdUntil&&elapsed+dt>=holdUntil)painted=-1
   elapsed+=dt
   if(step<target){
-    const duration=[1.85,2.4,2.15,2.65][Math.floor(step)%4]
-    step=Math.min(target,step+dt*Math.min(2.5,1+.65*(target-Math.ceil(step)))/duration)
+    const duration=[3.45,3.85,4.25,3.55][Math.floor(step)%4]
+    step=Math.min(target,step+dt*Math.min(1.8,1+.4*(target-Math.ceil(step)))/duration)
+    if(step===target&&target%4===3)holdUntil=elapsed+1.35
   }
   if(!drag){
     angle+=(velocity+.16)*dt
@@ -353,7 +476,7 @@ function tick(now){
 }
 function sync(){
   cancelAnimationFrame(frame)
-  if(reduced.matches)paint()
+  if(reduced.matches){holdUntil=0;step=target;paint()}
   else if(!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
 }
 canvas.onpointerdown=e=>{

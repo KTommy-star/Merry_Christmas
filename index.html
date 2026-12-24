@@ -42,9 +42,32 @@ canvas:active{cursor:grabbing}
   #shade{background:linear-gradient(0deg,#020d21 12%,#020d21f5 29%,transparent 54%)}
   #story{top:77%;left:50%;width:100%;font-size:min(5.4vw,3svh)}
 }
+
+#cosmos,#dawn,#ember,#aura,#seal{position:absolute;inset:0;pointer-events:none;opacity:0}
+#cosmos{background:radial-gradient(ellipse at 50% 39%,#168596,#073150 35%,#040e25 64%,#010514)}
+#dawn{background:radial-gradient(ellipse at 50% 36%,#84538e,#292164 29%,#0d1040 60%,#030419)}
+#ember{background:radial-gradient(ellipse at 50% 35%,#aa284f 0%,#571034 25%,#260c31 48%,#09071d 78%)}
+#aura{background:radial-gradient(ellipse at 50% 36%,#fffde2,#ffbb73a6 25%,transparent 75%);mix-blend-mode:screen}
+#seal{inset:36% auto auto 50%;width:min(75vw,55svh);aspect-ratio:1;transform:translate(-50%,-50%)}
+#seal svg{display:block;width:100%;margin:0;filter:drop-shadow(0 0 5px #ffb0a0) drop-shadow(0 0 17px #ff395b)}
+#story{width:100%;left:50%;top:79%;font-size:min(3.5svh,5.1vw);line-height:1.5}
+#story em{font-size:min(7.4svh,12.5vw);line-height:1.32}
+#shade{background:linear-gradient(0deg,#030419f7,#030419da 26%,transparent 43%)}
+#hint{font-size:clamp(11px,1.7svh,16px)}
+@media(max-height:480px){#story{top:77%} #hint{bottom:1%}}
 </style>
 <main>
+<div id="cosmos"></div><div id="dawn"></div><div id="ember"></div>
+<div id="seal" aria-hidden="true">
+<svg viewBox="-50 -50 100 100">
+  <defs>
+    <radialGradient id="rose"><stop stop-color="#ff2855" stop-opacity=".05"/><stop offset=".76" stop-color="#ff586a" stop-opacity=".32"/><stop offset="1" stop-color="#ffab77" stop-opacity=".62"/></radialGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#fff9d7"/><stop offset=".48" stop-color="#ffa181"/><stop offset="1" stop-color="#fff3ac"/></linearGradient>
+  </defs>
+  <path fill="url(#rose)" stroke="url(#rim)" stroke-width=".55" stroke-linejoin="round"/>
+</svg></div>
 <canvas tabindex="0" role="button" aria-label="轻点或按回车推进镜头，拖动旋转圣诞树"></canvas>
+<div id="aura"></div>
 <div id="shade"></div>
 <article>
 <header lang="en">Merry Christmas</header>
@@ -55,5 +78,5 @@ canvas:active{cursor:grabbing}
 <div id="story" aria-live="polite"></div>
 <div id="hint">轻点任意处，靠近圣诞树</div>
 </main>
-<script src="light.js?v=journey"></script>
+<script src="light.js?v=solstice1"></script>
 </html>
